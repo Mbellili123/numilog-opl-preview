@@ -286,11 +286,11 @@
       name: p.name,
       isVirtual: p.isVirtual,
       assignments: p.assignments,
-     }));
+    }));
 
     let uncoveredDays = 0;
     for (let d = 0; d < nDays; d++) {
-     const need = dayNeedSum(needs[d]);
+      const need = dayNeedSum(needs[d]);
       if (need <= 0) continue;
       const covered = generatedSchedule.reduce((s, emp) => {
         const a = emp.assignments[d];
