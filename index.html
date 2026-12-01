@@ -10,7 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:wght@600&display=swap" rel="stylesheet" />
     <!-- Moteur planning surchargeable (Pages / pack) : activité + contraintes sociales -->
     <script src="./numiplan-engine.js"></script>
-    <script type="module" crossorigin src="./assets/index-BQRisID6.js"></script>
+    <script type="module" crossorigin src="./assets/index-CdixpeF_.js"></script>
     <link rel="stylesheet" crossorigin href="./assets/index-CZVuIar2.css">
   </head>
   <body>
@@ -42,6 +42,16 @@
     <section class="toolbar">
       <div class="toolbar-group">
         <span class="toolbar-label">Pilotage</span>
+        <label>Plateforme
+          <select id="filter-platform" title="Dépôt / plateforme NUMILOG">
+            <option value="703">703 · PLF Bouira</option>
+          </select>
+        </label>
+        <label>Activité
+          <select id="filter-activity" title="Activité / client sur la plateforme">
+            <option value="CEVIFOOD">CEVIFOOD</option>
+          </select>
+        </label>
         <label>Horizon
           <select id="filter-horizon">
             <option value="7">7 jours</option>
@@ -69,11 +79,11 @@
         <span class="toolbar-label">Données</span>
         <label class="btn file-btn">Import IN<input type="file" id="file-in" accept=".xlsx,.xls,.csv" hidden /></label>
         <label class="btn file-btn">Import OUT<input type="file" id="file-out" accept=".xlsx,.xls,.csv" hidden /></label>
-        <button type="button" class="btn" id="btn-bundled">Recharger 703</button>
-        <a class="btn primary" href="./CEVIFOOD-portable.zip" download="CEVIFOOD-portable.zip">Télécharger pack HTML</a>
+        <button type="button" class="btn" id="btn-bundled">Recharger réseau</button>
+        <a class="btn" href="./opl/" target="_blank" rel="noopener">Ouvrir OPL</a>
       </div>
     </section>
-    <p id="import-live" class="import-live">CEVIFOOD (CEF+ICF) · palettes · calcul local</p>
+    <p id="import-live" class="import-live">NUMILOG · sélectionnez une plateforme et une activité</p>
 
     <div class="chrome-sticky">
     <nav class="nav" id="nav" aria-label="Parcours application">
@@ -982,7 +992,7 @@
     </div>
 
     <footer>
-      <span><strong>NUMILOG</strong> · CEVIFOOD (CEF + ICF) · palettes uniquement · calcul local navigateur</span>
+      <span><strong>NUMILOG</strong> · réseau multi-plateformes (703 / 702 / 712 / 105) · calcul local navigateur</span>
       <span>Le modèle n'est jamais « le meilleur » en absolu — il est retenu selon le critère WAPE multi-fenêtres.</span>
     </footer>
 
