@@ -40,11 +40,48 @@
     if (sId === "N") p.restDaysLeft = 2;
   }
   function canWorkToday(p, day) {
+    if (p.lockedToday) return false;
     if (p.isOff[day]) return false;
     if (p.restDaysLeft > 0) return false;
     if (p.weeklyWorkDays >= 5) return false;
     if (p.assignments[day] !== "R") return false;
     return true;
+  }
+  function scaleShiftTargets(need, available) {
+    const keys = ["M", "A", "N"];
+    const raw = { M: need?.M || 0, A: need?.A || 0, N: need?.N || 0 };
+    const active = keys.filter((k) => raw[k] > 0);
+    const out = { M: 0, A: 0, N: 0 };
+    const n = Math.max(0, available | 0);
+    if (!active.length || n === 0) return out;
+    const sum = active.reduce((s, k) => s + raw[k], 0);
+    if (n >= sum) {
+      for (const k of active) out[k] = raw[k];
+      return out;
+    }
+    if (n < active.length) {
+      const order = [...active].sort((a, b) => raw[b] - raw[a] || keys.indexOf(a) - keys.indexOf(b));
+      for (let i = 0; i < n; i++) out[order[i]]++;
+      return out;
+    }
+    let left = n - active.length;
+    for (const k of active) out[k] = 1;
+    const parts = active.map((k) => {
+      const exact = (left * raw[k]) / sum;
+      return { k, base: Math.floor(exact), frac: exact - Math.floor(exact) };
+    });
+    let used = 0;
+    for (const part of parts) {
+      out[part.k] += part.base;
+      used += part.base;
+    }
+    parts.sort((a, b) => b.frac - a.frac || keys.indexOf(a.k) - keys.indexOf(b.k));
+    for (let i = 0; i < left - used; i++) out[parts[i].k]++;
+    return out;
+  }
+  function daysAfterInWeek(year, month, dayIndex) {
+    const dow = new Date(year, month, dayIndex + 1).getDay();
+    return dow === 0 ? 0 : 7 - dow;
   }
   function preferredShifts(p) {
     if (p.mustResumeMorning) return ["M", "A"];
@@ -159,6 +196,7 @@
       const quota = { M: need.M || 0, A: need.A || 0, N: need.N || 0 };
       const dayDemand = dayNeedSum(need);
       const workers = shuffleCopy(schedule, year * 400 + month * 32 + d + 17);
+      for (const p of schedule) p.lockedToday = false;
 
       if (dayDemand > 0) {
         for (const p of workers.filter((w) => w.isOff[d] === "C" || w.isOff[d] === "CP")) {
@@ -176,6 +214,7 @@
           p.lastShift = "R";
           p.consecutiveDaysOnShift = 0;
           p.currentLockedShift = null;
+          p.lockedToday = true;
           p.mustResumeMorning = false;
           return;
         }
@@ -185,6 +224,7 @@
           p.consecutiveDaysOnShift = 0;
           p.currentLockedShift = null;
           p.lastShift = "R";
+          p.lockedToday = true;
           if (p.restDaysLeft === 0) p.mustResumeMorning = true;
           return;
         }
@@ -193,12 +233,13 @@
           p.consecutiveDaysOnShift = 0;
           p.currentLockedShift = null;
           p.lastShift = "R";
+          p.lockedToday = true;
         }
       });
 
       const fillQuota = (sId, preferOnly) => {
         while (quota[sId] > 0) {
-          const poolEligible = workers.filter((p) => canWorkToday(p, d) && canTakeShift(p, sId));
+          const poolEligible = workers.filter((p) => !held.has(p) && canWorkToday(p, d) && canTakeShift(p, sId));
           let candidate = null;
           if (preferOnly) {
             if (sId === "N") {
@@ -231,7 +272,39 @@
         }
       };
 
-      const FILL_ORDER = ["N", "M", "A"];
+      const eligible = workers.filter((p) => canWorkToday(p, d));
+      const after = daysAfterInWeek(year, month, d);
+      const held = new Set();
+      if (after > 0 && eligible.length > 3) {
+        const futureSlots = (person, worksToday) => {
+          const cap = Math.max(0, 5 - person.weeklyWorkDays);
+          const blocked = person.restDaysLeft || 0;
+          const openLater = Math.max(0, after - Math.max(0, blocked - 1));
+          const capLater = worksToday ? cap - 1 : cap;
+          return Math.min(Math.max(0, capLater), openLater);
+        };
+        const laterNeed = 3 * after;
+        const totalIfAllWork = schedule.reduce((s, p) => s + futureSlots(p, eligible.includes(p)), 0);
+        if (totalIfAllWork < laterNeed) {
+          const savers = [...eligible].sort((a, b) => (5 - a.weeklyWorkDays) - (5 - b.weeklyWorkDays));
+          for (const p of savers) {
+            if (eligible.length - held.size <= 3) break;
+            if (futureSlots(p, false) <= futureSlots(p, true)) continue;
+            held.add(p);
+            const now = schedule.reduce(
+              (s, person) => s + futureSlots(person, eligible.includes(person) && !held.has(person)),
+              0
+            );
+            if (now >= laterNeed) break;
+          }
+        }
+      }
+      const working = eligible.filter((p) => !held.has(p));
+      const targets = scaleShiftTargets(need, working.length);
+      quota.M = targets.M;
+      quota.A = targets.A;
+      quota.N = targets.N;
+      const FILL_ORDER = ["A", "M", "N"];
       for (const sId of FILL_ORDER) fillQuota(sId, true);
       for (const sId of FILL_ORDER) fillQuota(sId, false);
 
@@ -317,5 +390,5 @@
   }
 
   global.NumiPlanGenerateSchedule = generateSchedule;
-  global.NumiPlanEngine = { generateSchedule, version: "contraintes-v1" };
+  global.NumiPlanEngine = { generateSchedule, scaleShiftTargets, version: "shifts-toujours-ouverts-v2" };
 })(typeof globalThis !== "undefined" ? globalThis : window);
